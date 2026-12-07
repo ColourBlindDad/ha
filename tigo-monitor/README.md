@@ -26,7 +26,33 @@ light flickers when the CCA and TAP communicate. Leave the CCA GATEWAY +
 terminal alone. If bytes arrive but the status says data is garbled, check
 A/B polarity with the equipment powered down.
 
-## Install
+## Install with ESPHome Device Builder (as in the video)
+
+1. In Home Assistant, install the **ESPHome Device Builder** app (Settings >
+   Apps > Install app). Create a device: **Create new project**, **Generic
+   ESP32 Board**, a name such as Tigo Monitor, and your Wi-Fi.
+2. Install the **File editor** app. In the `esphome` folder make a folder
+   called `tigo`, and in it a file called `panel.yaml`. Paste
+   [example/tigo/panel.yaml](example/tigo/panel.yaml) into it (the **Copy raw
+   file** button at the top right of the file on GitHub copies all of it) and
+   save.
+3. In Device Builder, click **Edit** on your device and paste
+   [example/board-code.yaml](example/board-code.yaml) under the lines Device
+   Builder made. Copy one `packages:` line per panel, changing the two names
+   and the barcode. Save.
+4. Plug the ESP32 into your computer with a USB cable, click **Install**, then
+   **Plug into this computer**, and pick the board's port. After this first
+   install, updates go over Wi-Fi.
+
+No port to pick? The cable may be charge-only: try another one. Or the
+computer needs the driver for the board's USB chip: Silicon Labs' **CP210x**
+driver for a CP2102 (as on the board in the video), or the WCH **CH340**
+driver for a CH340.
+
+The board in the video is a 30-pin ESP32 DevKit (ESP-WROOM-32 module, USB-C,
+CP2102 USB chip). Most ESP32 boards work the same way.
+
+## Install with the ESPHome command line
 
 Copy [example/tigo-monitor.yaml](example/tigo-monitor.yaml) into your ESPHome
 configuration directory and put [example/tigo/panel.yaml](example/tigo/panel.yaml)

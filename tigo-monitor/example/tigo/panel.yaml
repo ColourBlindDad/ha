@@ -1,11 +1,14 @@
+# One Tigo panel (a TS4 optimiser). Make this file once (ESPHome folder, tigo/panel.yaml).
+# The device's code uses it once per panel, e.g.
+#   a01: !include {file: tigo/panel.yaml, vars: {panel: A01, barcode: "4-D0A001L"}}
 sensor:
   - platform: tigo_monitor
     barcode: "${barcode}"
     label: "${panel}"
     power: {name: "${panel} Power"}
-    voltage_in: {name: "${panel} Input Voltage"}
-    voltage_out: {name: "${panel} Output Voltage"}
-    current_in: {name: "${panel} Input Current"}
-    temperature: {name: "${panel} Temperature"}
-    rssi: {name: "${panel} Signal Strength"}
-    duty_cycle: {name: "${panel} Optimiser Duty Cycle"}
+    voltage_in: {name: "${panel} Vin"}
+    voltage_out: {name: "${panel} Vout"}
+    current_in: {name: "${panel} Iin"}
+    temperature: {name: "${panel} Temp"}
+    rssi: {name: "${panel} RSSI"}
+    duty_cycle: {name: "${panel} DcDcDuty"}

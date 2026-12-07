@@ -1,5 +1,8 @@
+# Tigo Monitor: the whole file, for the ESPHome command line.
+# With ESPHome Device Builder, paste board-code.yaml under the lines Device Builder made instead.
 esphome:
   name: tigo-monitor
+  friendly_name: Tigo Monitor
 
 esp32:
   board: esp32dev
@@ -19,8 +22,18 @@ ota:
 wifi:
   ssid: !secret wifi_ssid
   password: !secret wifi_password
+  ap:
+    ssid: "Tigo Monitor Fallback Hotspot"
 
+captive_portal:
+
+# ---- Tigo optimiser readings: paste this below the lines Device Builder made ----
+# The ESP32 only listens on the Tigo CCA's GATEWAY wires: A, B and ground.
+# Works with ESPHome 2026.6 or newer. Update the ESPHome Device Builder app first.
+# Readings start once the CCA sends each panel's barcode on the bus: on our system that took 3 minutes,
+# but it can take a few hours. Until then a panel shows 0.
 external_components:
+  # The Tigo part (MIT licence), from GitHub: it only listens, never sends
   - source:
       type: git
       url: https://github.com/ColourBlindDad/ha
@@ -29,48 +42,53 @@ external_components:
 
 uart:
   id: tigo_uart
-  rx_pin: GPIO16
-  tx_pin: GPIO17
+  rx_pin: GPIO16  # module RXD
+  tx_pin: GPIO17  # module TXD - only keeps the RS485 module listening; nothing is sent
   baud_rate: 38400
-  rx_buffer_size: 4096
+  rx_buffer_size: 4096  # the bus is busy: room for Wi-Fi hiccups
 
 tigo_monitor:
   id: tigo
-  uart_id: tigo_uart
+  # How often readings go to Home Assistant. 60s = once a minute.
+  # Want it faster? Change 60s to 10s (more history to store).
   update_interval: 60s
-  stale_timeout: 120s
 
+# One line per panel: its name and the barcode on its optimiser's label.
+# More panels? Copy a line, then change the two names (a02 / A02) and the barcode.
 packages:
   a01: !include {file: tigo/panel.yaml, vars: {panel: A01, barcode: "4-D0A001L"}}
-  a02: !include {file: tigo/panel.yaml, vars: {panel: A02, barcode: "4-9A57A2L"}}
+  a02: !include {file: tigo/panel.yaml, vars: {panel: A02, barcode: "4-D0A002H"}}
 
 sensor:
+  # All panels together, worked out by the component (nothing to add here)
   - platform: tigo_monitor
     total_power: {name: "Tigo Total Power", id: tigo_total_power}
     optimisers_reporting: {name: "Tigo Optimisers Reporting"}
-    unmatched_count: {name: "Tigo Unmatched Optimisers Count"}
-    barcodes_known: {name: "Tigo Barcodes Known"}
-    bytes_per_minute: {name: "RS485 Bytes Per Minute"}
+    # Is it working? About 11,500 frames a minute, even at night, and an error rate near 0 %
     frames_per_minute: {name: "Tigo Frames Per Minute"}
-    power_reports_per_minute: {name: "Tigo Power Reports Per Minute"}
-    crc_errors_per_minute: {name: "Tigo CRC Errors Per Minute"}
+    bytes_per_minute: {name: "RS485 Bytes Per Minute"}
     crc_error_rate: {name: "Tigo CRC Error Rate"}
+    barcodes_known: {name: "Tigo Barcodes Known"}
   - platform: integration
     name: "Tigo Total Energy"
+    id: tigo_total_energy
+    unit_of_measurement: "kWh"
+    state_class: total_increasing
+    accuracy_decimals: 3
+    device_class: energy
     sensor: tigo_total_power
     time_unit: h
     integration_method: trapezoid
     restore: true
-    unit_of_measurement: kWh
-    device_class: energy
-    state_class: total_increasing
-    accuracy_decimals: 3
     filters:
       - multiply: 0.001
 
 text_sensor:
+  # "Asleep (no sun)" at night, "Reporting 9 of 9 panels" by day, "No data from the CCA - check the wiring"
   - platform: tigo_monitor
     status: {name: "Tigo Status"}
+    # Panels whose barcode the CCA hasn't sent yet. Still listed after a day? Check the barcode on that panel's line
     panels_not_heard: {name: "Tigo Panels Not Heard"}
+    # Optimisers the board hears that are not in your code: their barcodes, ready to copy into a panel line
     unmatched_optimisers: {name: "Tigo Unmatched Optimisers"}
     barcodes_heard: {name: "Tigo Barcodes Heard"}
