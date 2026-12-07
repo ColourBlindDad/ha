@@ -128,9 +128,8 @@ esp-idf and arduino frameworks. Update the ESPHome Device Builder app first.
 
 ### Will it stop working when ESPHome changes in May 2027?
 
-No. Some older Tigo guides add up the total power with code that reads each
-sensor's name, which ESPHome removes in May 2027. Here the Tigo component works
-out the total itself, so there's nothing to break.
+No. The Tigo component works out the total itself, without reading each
+sensor's name (which ESPHome removes in May 2027), so there's nothing to break.
 
 ## Credits
 
