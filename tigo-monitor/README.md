@@ -5,6 +5,9 @@ and its Tigo Access Point (TAP), bringing TS4 optimiser readings into Home
 Assistant. The monitor never sends on the bus. The CCA retains control of
 Tigo's rapid shutdown.
 
+Questions? See the [questions and answers](FAQ.md): finding the optimisers,
+readings at night, what Tigo Status means, wiring, power and installing.
+
 ## Parts and wiring
 
 You need an ESP32 development board, an automatic-direction RS485-to-UART
