@@ -1,0 +1,76 @@
+esphome:
+  name: tigo-monitor
+
+esp32:
+  board: esp32dev
+  framework:
+    type: esp-idf
+
+logger:
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+external_components:
+  - source:
+      type: git
+      url: https://github.com/ColourBlindDad/ha
+      path: tigo-monitor/components
+    components: [tigo_monitor]
+
+uart:
+  id: tigo_uart
+  rx_pin: GPIO16
+  tx_pin: GPIO17
+  baud_rate: 38400
+  rx_buffer_size: 4096
+
+tigo_monitor:
+  id: tigo
+  uart_id: tigo_uart
+  update_interval: 60s
+  stale_timeout: 120s
+
+packages:
+  a01: !include {file: tigo/panel.yaml, vars: {panel: A01, barcode: "4-D0A001L"}}
+  a02: !include {file: tigo/panel.yaml, vars: {panel: A02, barcode: "4-9A57A2L"}}
+
+sensor:
+  - platform: tigo_monitor
+    total_power: {name: "Tigo Total Power", id: tigo_total_power}
+    optimisers_reporting: {name: "Tigo Optimisers Reporting"}
+    unmatched_count: {name: "Tigo Unmatched Optimisers Count"}
+    barcodes_known: {name: "Tigo Barcodes Known"}
+    bytes_per_minute: {name: "RS485 Bytes Per Minute"}
+    frames_per_minute: {name: "Tigo Frames Per Minute"}
+    power_reports_per_minute: {name: "Tigo Power Reports Per Minute"}
+    crc_errors_per_minute: {name: "Tigo CRC Errors Per Minute"}
+    crc_error_rate: {name: "Tigo CRC Error Rate"}
+  - platform: integration
+    name: "Tigo Total Energy"
+    sensor: tigo_total_power
+    time_unit: h
+    integration_method: trapezoid
+    restore: true
+    unit_of_measurement: kWh
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 3
+    filters:
+      - multiply: 0.001
+
+text_sensor:
+  - platform: tigo_monitor
+    status: {name: "Tigo Status"}
+    panels_not_heard: {name: "Tigo Panels Not Heard"}
+    unmatched_optimisers: {name: "Tigo Unmatched Optimisers"}
+    barcodes_heard: {name: "Tigo Barcodes Heard"}

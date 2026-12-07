@@ -1,0 +1,11 @@
+sensor:
+  - platform: tigo_monitor
+    barcode: "${barcode}"
+    label: "${panel}"
+    power: {name: "${panel} Power"}
+    voltage_in: {name: "${panel} Input Voltage"}
+    voltage_out: {name: "${panel} Output Voltage"}
+    current_in: {name: "${panel} Input Current"}
+    temperature: {name: "${panel} Temperature"}
+    rssi: {name: "${panel} Signal Strength"}
+    duty_cycle: {name: "${panel} Optimiser Duty Cycle"}
