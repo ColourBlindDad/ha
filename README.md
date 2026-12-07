@@ -1,6 +1,6 @@
 # Home Assistant projects
 
-Code from the ColourBlindDad how-to videos: each folder is one project, with its
+Home Assistant projects by ColourBlindDad: each folder is one project, with its
 own README.
 
 | Folder | What it does |

@@ -19,8 +19,8 @@ No for finding them, yes for their readings.
 ### How long until it knows my panels?
 
 The CCA sends each optimiser's barcode on the bus from time to time. On the
-system in the video that took about 3 minutes after the ESP32 started, at
-night. It can take a few hours. Until then a panel shows 0, and its name is
+system it was tested on, that took about 3 minutes after the ESP32 started,
+at night. It can take a few hours. Until then a panel shows 0, and its name is
 listed in **Tigo Panels Not Heard**.
 
 The ESP32 saves what it learns (at most once every ten minutes) and remembers
@@ -70,7 +70,7 @@ history. The optimisers themselves report about every 20 seconds.
 ### How can I tell it's working at night?
 
 Look at **Tigo Frames Per Minute**, **RS485 Bytes Per Minute** and **Tigo
-CRC Error Rate**. On the system in the video that's about 11,500 frames and
+CRC Error Rate**. On the system it was tested on, that's about 11,500 frames and
 about 200,000 bytes a minute, even at night, with an error rate near 0 %.
 Your numbers depend on your system, but frames should be in the thousands and
 errors near 0 %.
@@ -102,7 +102,7 @@ ESP32 keeps restarting on the CCA's port, use a USB mains plug instead.
 - The cable may be charge-only: try another one. A data cable makes the board
   show up as a new port (COM port on Windows) when you plug it in.
 - Your computer needs the driver for the board's USB chip: Silicon Labs'
-  **CP210x** driver for a CP2102 (as on the board in the video), or the WCH
+  **CP210x** driver for a CP2102, or the WCH
   **CH340** driver for a CH340. The chip's name is printed on it, next to the
   USB socket.
 
@@ -116,8 +116,8 @@ install, updates go over Wi-Fi.
 
 ### Which ESP32 board do I need?
 
-The board in the video is a 30-pin ESP32 DevKit with a USB-C socket and a
-CP2102 USB chip. Most ESP32 boards work the same way: in ESPHome Device
+It's tested on a 30-pin ESP32 DevKit with a USB-C socket and a CP2102 USB
+chip. Most ESP32 boards work the same way: in ESPHome Device
 Builder pick **Generic ESP32 Board**, and use GPIO16 and GPIO17 for the
 module.
 

@@ -29,7 +29,7 @@ light flickers when the CCA and TAP communicate. Leave the CCA GATEWAY +
 terminal alone. If bytes arrive but the status says data is garbled, check
 A/B polarity with the equipment powered down.
 
-## Install with ESPHome Device Builder (as in the video)
+## Install with ESPHome Device Builder
 
 1. In Home Assistant, install the **ESPHome Device Builder** app (Settings >
    Apps > Install app). Create a device: **Create new project**, **Generic
@@ -49,11 +49,10 @@ A/B polarity with the equipment powered down.
 
 No port to pick? The cable may be charge-only: try another one. Or the
 computer needs the driver for the board's USB chip: Silicon Labs' **CP210x**
-driver for a CP2102 (as on the board in the video), or the WCH **CH340**
-driver for a CH340.
+driver for a CP2102, or the WCH **CH340** driver for a CH340.
 
-The board in the video is a 30-pin ESP32 DevKit (ESP-WROOM-32 module, USB-C,
-CP2102 USB chip). Most ESP32 boards work the same way.
+Tested on a 30-pin ESP32 DevKit (ESP-WROOM-32 module, USB-C, CP2102 USB
+chip). Most ESP32 boards work the same way.
 
 ## Install with the ESPHome command line
 
