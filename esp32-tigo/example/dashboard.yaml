@@ -1,0 +1,387 @@
+# Tigo Monitor: a page of graphs. Bars compare every panel right now (a quiet or weak panel stands out),
+# and a small graph per panel shows its power over the day.
+# Needs Plotly Graph Card and mini-graph-card (Settings > Marketplace). Paste it into a new dashboard's
+# Raw configuration editor.
+# Other panel names? Change A04 ... B02 to yours: in the three "panels" lists, and in the String A and String B graphs.
+views:
+  - title: Solar panels
+    type: sections
+    max_columns: 3
+    sections:
+      - type: grid
+        column_span: 3
+        cards:
+          - type: heading
+            heading: Reporting
+          - type: tile
+            entity: sensor.tigo_monitor_tigo_status
+            name: Panel status
+            grid_options:
+              columns: 12
+      - type: grid
+        cards:
+          - type: heading
+            heading: Power (W)
+          - type: custom:plotly-graph
+            raw_plotly_config: true
+            refresh_interval: 5
+            entities:
+              - entity: ""
+                name: Power
+                type: bar
+                x: $ex vars.panels = ['A04', 'A05', 'A06', 'A07', 'A08', 'A11', 'A12', 'B01', 'B02']
+                "y": |
+                  $ex {
+                    vars.readings = vars.panels.map(panel => {
+                      const state = hass.states['sensor.tigo_monitor_' + panel.toLowerCase() + '_power']?.state;
+                      const value = state?.trim() ? Number(state) : NaN;
+                      return Number.isFinite(value) ? value : null;
+                    });
+                    return vars.readings;
+                  }
+                marker:
+                  color: '#397fbc'
+                text: '$ex vars.readings.map(value => value == null || value === 0 ? "" : value.toFixed(1) + " W")'
+                textposition: outside
+                textfont:
+                  size: 10
+                cliponaxis: false
+                hovertemplate: '%{x} %{y:.1f} W<extra></extra>'
+              - entity: ""
+                type: scatter
+                mode: text
+                x: $ex vars.panels
+                "y": '$ex vars.readings.map(value => value == null || value === 0 ? 0 : null)'
+                text: '$ex vars.readings.map(value => value == null ? "no data" : "0.0 W")'
+                textposition: top center
+                textfont:
+                  size: 9
+                hoverinfo: skip
+                cliponaxis: false
+            layout:
+              showlegend: false
+              height: 250
+              margin: {l: 42, r: 12, t: 24, b: 34}
+              xaxis:
+                type: category
+                categoryorder: array
+                categoryarray: $ex vars.panels
+                tickmode: array
+                tickvals: $ex vars.panels
+                tickfont:
+                  size: 10
+                range: [-0.5, 8.5]
+                fixedrange: true
+              yaxis:
+                title:
+                  text: 'W'
+                rangemode: tozero
+                fixedrange: true
+            config:
+              displayModeBar: false
+      - type: grid
+        cards:
+          - type: heading
+            heading: Volts from the panel (Vin)
+          - type: custom:plotly-graph
+            raw_plotly_config: true
+            refresh_interval: 5
+            entities:
+              - entity: ""
+                name: Panel voltage
+                type: bar
+                x: $ex vars.panels = ['A04', 'A05', 'A06', 'A07', 'A08', 'A11', 'A12', 'B01', 'B02']
+                "y": |
+                  $ex {
+                    vars.readings = vars.panels.map(panel => {
+                      const state = hass.states['sensor.tigo_monitor_' + panel.toLowerCase() + '_vin']?.state;
+                      const value = state?.trim() ? Number(state) : NaN;
+                      return Number.isFinite(value) ? value : null;
+                    });
+                    return vars.readings;
+                  }
+                marker:
+                  color: '#397fbc'
+                text: '$ex vars.readings.map(value => value == null || value === 0 ? "" : value.toFixed(1) + " V")'
+                textposition: outside
+                textfont:
+                  size: 10
+                cliponaxis: false
+                hovertemplate: '%{x} %{y:.1f} V<extra></extra>'
+              - entity: ""
+                type: scatter
+                mode: text
+                x: $ex vars.panels
+                "y": '$ex vars.readings.map(value => value == null || value === 0 ? 0 : null)'
+                text: '$ex vars.readings.map(value => value == null ? "no data" : "0.0 V")'
+                textposition: top center
+                textfont:
+                  size: 9
+                hoverinfo: skip
+                cliponaxis: false
+            layout:
+              showlegend: false
+              height: 250
+              margin: {l: 42, r: 12, t: 24, b: 34}
+              xaxis:
+                type: category
+                categoryorder: array
+                categoryarray: $ex vars.panels
+                tickmode: array
+                tickvals: $ex vars.panels
+                tickfont:
+                  size: 10
+                range: [-0.5, 8.5]
+                fixedrange: true
+              yaxis:
+                title:
+                  text: 'V'
+                rangemode: tozero
+                fixedrange: true
+            config:
+              displayModeBar: false
+      - type: grid
+        cards:
+          - type: heading
+            heading: Optimiser working (duty %)
+          - type: custom:plotly-graph
+            raw_plotly_config: true
+            refresh_interval: 5
+            entities:
+              - entity: ""
+                name: Optimiser working
+                type: bar
+                x: $ex vars.panels = ['A04', 'A05', 'A06', 'A07', 'A08', 'A11', 'A12', 'B01', 'B02']
+                "y": |
+                  $ex {
+                    vars.readings = vars.panels.map(panel => {
+                      const state = hass.states['sensor.tigo_monitor_' + panel.toLowerCase() + '_dcdcduty']?.state;
+                      const value = state?.trim() ? Number(state) : NaN;
+                      return Number.isFinite(value) ? value : null;
+                    });
+                    return vars.readings;
+                  }
+                marker:
+                  color: '#397fbc'
+                text: '$ex vars.readings.map(value => value == null || value === 0 ? "" : value.toFixed(0) + " %")'
+                textposition: outside
+                textfont:
+                  size: 10
+                cliponaxis: false
+                hovertemplate: '%{x} %{y:.0f} %<extra></extra>'
+              - entity: ""
+                type: scatter
+                mode: text
+                x: $ex vars.panels
+                "y": '$ex vars.readings.map(value => value == null || value === 0 ? 0 : null)'
+                text: '$ex vars.readings.map(value => value == null ? "no data" : "0 %")'
+                textposition: top center
+                textfont:
+                  size: 9
+                hoverinfo: skip
+                cliponaxis: false
+            layout:
+              showlegend: false
+              height: 250
+              margin: {l: 42, r: 12, t: 24, b: 34}
+              xaxis:
+                type: category
+                categoryorder: array
+                categoryarray: $ex vars.panels
+                tickmode: array
+                tickvals: $ex vars.panels
+                tickfont:
+                  size: 10
+                range: [-0.5, 8.5]
+                fixedrange: true
+              yaxis:
+                title:
+                  text: '%'
+                rangemode: tozero
+                fixedrange: true
+            config:
+              displayModeBar: false
+      - type: grid
+        column_span: 3
+        cards:
+          - type: heading
+            heading: What to check
+          - type: markdown
+            content: |
+              - A quiet panel means its optimiser has stopped talking. The optimiser may have failed, its own panel or plug may be supplying no power, or the TAP can't hear it (was its Signal low?).
+              - If Vin is much lower than on nearby panels in full sun, check the panel for shade, dirt or damage.
+              - If the other readings look normal but power is low, shade or the optimiser limiting output may be the cause.
+      - type: grid
+        column_span: 3
+        cards:
+          - type: heading
+            heading: Total power
+          - type: custom:mini-graph-card
+            name: Total power
+            entities:
+              - sensor.tigo_monitor_tigo_total_power
+            hours_to_show: 24
+            points_per_hour: 12
+            lower_bound: 0
+            height: 115
+            line_color: '#397fbc'
+            decimals: 1
+            show:
+              name: true
+              state: true
+              fill: true
+            grid_options:
+              columns: full
+      - type: grid
+        column_span: 2
+        cards:
+          - type: heading
+            heading: String A
+          - type: custom:mini-graph-card
+            name: A04
+            entities:
+              - sensor.tigo_monitor_a04_power
+            hours_to_show: 6
+            points_per_hour: 12
+            lower_bound: 0
+            height: 65
+            line_color: '#397fbc'
+            decimals: 1
+            show:
+              name: true
+              state: true
+              fill: false
+            grid_options:
+              columns: 6
+          - type: custom:mini-graph-card
+            name: A05
+            entities:
+              - sensor.tigo_monitor_a05_power
+            hours_to_show: 6
+            points_per_hour: 12
+            lower_bound: 0
+            height: 65
+            line_color: '#397fbc'
+            decimals: 1
+            show:
+              name: true
+              state: true
+              fill: false
+            grid_options:
+              columns: 6
+          - type: custom:mini-graph-card
+            name: A06
+            entities:
+              - sensor.tigo_monitor_a06_power
+            hours_to_show: 6
+            points_per_hour: 12
+            lower_bound: 0
+            height: 65
+            line_color: '#397fbc'
+            decimals: 1
+            show:
+              name: true
+              state: true
+              fill: false
+            grid_options:
+              columns: 6
+          - type: custom:mini-graph-card
+            name: A07
+            entities:
+              - sensor.tigo_monitor_a07_power
+            hours_to_show: 6
+            points_per_hour: 12
+            lower_bound: 0
+            height: 65
+            line_color: '#397fbc'
+            decimals: 1
+            show:
+              name: true
+              state: true
+              fill: false
+            grid_options:
+              columns: 6
+          - type: custom:mini-graph-card
+            name: A08
+            entities:
+              - sensor.tigo_monitor_a08_power
+            hours_to_show: 6
+            points_per_hour: 12
+            lower_bound: 0
+            height: 65
+            line_color: '#397fbc'
+            decimals: 1
+            show:
+              name: true
+              state: true
+              fill: false
+            grid_options:
+              columns: 6
+          - type: custom:mini-graph-card
+            name: A11
+            entities:
+              - sensor.tigo_monitor_a11_power
+            hours_to_show: 6
+            points_per_hour: 12
+            lower_bound: 0
+            height: 65
+            line_color: '#397fbc'
+            decimals: 1
+            show:
+              name: true
+              state: true
+              fill: false
+            grid_options:
+              columns: 6
+          - type: custom:mini-graph-card
+            name: A12
+            entities:
+              - sensor.tigo_monitor_a12_power
+            hours_to_show: 6
+            points_per_hour: 12
+            lower_bound: 0
+            height: 65
+            line_color: '#397fbc'
+            decimals: 1
+            show:
+              name: true
+              state: true
+              fill: false
+            grid_options:
+              columns: 6
+      - type: grid
+        cards:
+          - type: heading
+            heading: String B
+          - type: custom:mini-graph-card
+            name: B01
+            entities:
+              - sensor.tigo_monitor_b01_power
+            hours_to_show: 6
+            points_per_hour: 12
+            lower_bound: 0
+            height: 65
+            line_color: '#397fbc'
+            decimals: 1
+            show:
+              name: true
+              state: true
+              fill: false
+            grid_options:
+              columns: 6
+          - type: custom:mini-graph-card
+            name: B02
+            entities:
+              - sensor.tigo_monitor_b02_power
+            hours_to_show: 6
+            points_per_hour: 12
+            lower_bound: 0
+            height: 65
+            line_color: '#397fbc'
+            decimals: 1
+            show:
+              name: true
+              state: true
+              fill: false
+            grid_options:
+              columns: 6

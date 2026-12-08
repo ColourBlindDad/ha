@@ -132,6 +132,25 @@ zero. Temperature, signal and duty show as unknown. At night, **Asleep (no
 sun)** means the CCA is still exchanging valid frames but no optimiser has
 sent a power report for two minutes after the startup period.
 
+## Graphs page
+
+[example/dashboard.yaml](example/dashboard.yaml) is a ready-made Home
+Assistant page. Bar charts compare every panel's power, panel volts (Vin) and
+optimiser duty right now, so a quiet or weak panel stands out: a panel that
+has gone quiet shows **no data** instead of a bar. Below them, a small graph
+per panel shows its power over the day.
+
+1. In Home Assistant, install **Plotly Graph Card** and **mini-graph-card**
+   (Settings > Marketplace), and reload the page when it asks.
+2. Make a new dashboard (Settings > Dashboards > Add dashboard > New dashboard
+   from scratch) and open it.
+3. Click **Edit dashboard**, then the three dots > **Raw configuration
+   editor**. Paste the file over what is there, save and close.
+
+The page expects the device to be called Tigo Monitor (entities such as
+`sensor.tigo_monitor_a04_power`). Other panel names? Change A04 ... B02 to
+yours in the three `panels` lists and in the String A and String B graphs.
+
 ## Credits and licence
 
 The protocol implementation and test capture come from Will Glynn's
