@@ -254,22 +254,6 @@ views:
             grid_options:
               columns: 6
           - type: custom:mini-graph-card
-            name: A05
-            entities:
-              - sensor.tigo_monitor_a05_power
-            hours_to_show: 6
-            points_per_hour: 12
-            lower_bound: 0
-            height: 65
-            line_color: '#397fbc'
-            decimals: 1
-            show:
-              name: true
-              state: true
-              fill: false
-            grid_options:
-              columns: 6
-          - type: custom:mini-graph-card
             name: A06
             entities:
               - sensor.tigo_monitor_a06_power
@@ -353,6 +337,22 @@ views:
         cards:
           - type: heading
             heading: String B
+          - type: custom:mini-graph-card
+            name: A05
+            entities:
+              - sensor.tigo_monitor_a05_power
+            hours_to_show: 6
+            points_per_hour: 12
+            lower_bound: 0
+            height: 65
+            line_color: '#397fbc'
+            decimals: 1
+            show:
+              name: true
+              state: true
+              fill: false
+            grid_options:
+              columns: 6
           - type: custom:mini-graph-card
             name: B01
             entities:
