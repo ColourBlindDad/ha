@@ -1,0 +1,229 @@
+# Sunsynk: a ready-made Home Assistant dashboard with two pages.
+#   Live: the Sunsynk Power Flow Card, today's totals and the last 12 hours.
+#   Controls: the inverter settings, grid charging and the six timer slots.
+# Needs the Sunsynk Power Flow Card (Settings > Marketplace). Paste this file into a new dashboard's
+# Raw configuration editor.
+# Change these to your own system (search for them below):
+#   battery: energy (battery size in Wh) and shutdown_soc (%)
+#   solar: max_power (whole array, W), pv1_max_power and pv2_max_power (each string, W)
+# The entities are named for a device called Sunsynk (sensor.sunsynk_...).
+views:
+- title: Live
+  path: live
+  type: sections
+  max_columns: 2
+  sections:
+  - type: grid
+    cards:
+    - type: heading
+      heading: Live power
+    - type: custom:sunsynk-power-flow-card
+      cardstyle: lite
+      show_solar: true
+      inverter:
+        model: sunsynk
+        modern: true
+        autarky: energy
+      battery:
+        energy: 20480
+        shutdown_soc: 20
+        show_daily: true
+      solar:
+        show_daily: true
+        mppts: 2
+        max_power: 5300
+        pv1_max_power: 3500
+        pv2_max_power: 1800
+      load:
+        show_daily: true
+      grid:
+        show_daily_buy: true
+        show_daily_sell: true
+        show_nonessential: false
+      entities:
+        day_battery_charge_70: sensor.sunsynk_day_battery_charge
+        day_battery_discharge_71: sensor.sunsynk_day_battery_discharge
+        battery_power_190: sensor.sunsynk_battery_power
+        battery_current_191: sensor.sunsynk_battery_current
+        battery_voltage_183: sensor.sunsynk_battery_voltage
+        battery_soc_184: sensor.sunsynk_battery_soc
+        battery_temp_182: sensor.sunsynk_battery_temperature
+        grid_power_169: sensor.sunsynk_grid_power
+        grid_ct_power_172: sensor.sunsynk_grid_ct_power
+        day_grid_import_76: sensor.sunsynk_day_grid_import
+        day_grid_export_77: sensor.sunsynk_day_grid_export
+        day_load_energy_84: sensor.sunsynk_day_load_energy
+        day_pv_energy_108: sensor.sunsynk_day_pv_energy
+        pv1_power_186: sensor.sunsynk_pv1_power
+        pv2_power_187: sensor.sunsynk_pv2_power
+        pv1_voltage_109: sensor.sunsynk_pv1_voltage
+        pv1_current_110: sensor.sunsynk_pv1_current
+        pv2_voltage_111: sensor.sunsynk_pv2_voltage
+        pv2_current_112: sensor.sunsynk_pv2_current
+        inverter_voltage_154: sensor.sunsynk_inverter_voltage
+        inverter_power_175: sensor.sunsynk_inverter_power
+        radiator_temp_91: sensor.sunsynk_radiator_temperature
+        dc_transformer_temp_90: sensor.sunsynk_dc_transformer_temperature
+        inverter_status_59: sensor.sunsynk_inverter_status
+        grid_connected_status_194: binary_sensor.sunsynk_grid_connected
+        use_timer_248: switch.sunsynk_time_of_use
+        solar_sell_247: switch.sunsynk_solar_sell
+        load_frequency_192: sensor.sunsynk_inverter_frequency
+        essential_power: sensor.sunsynk_load_power
+        nonessential_power: none
+        pv_total: sensor.sunsynk_solar_power
+        priority_load_243: none
+        inverter_current_164: none
+        aux_power_166: none
+        prog1_time: time.sunsynk_slot_1_start
+        prog1_capacity: number.sunsynk_slot_1_battery
+        prog1_charge: switch.sunsynk_slot_1_grid_charge
+        prog2_time: time.sunsynk_slot_2_start
+        prog2_capacity: number.sunsynk_slot_2_battery
+        prog2_charge: switch.sunsynk_slot_2_grid_charge
+        prog3_time: time.sunsynk_slot_3_start
+        prog3_capacity: number.sunsynk_slot_3_battery
+        prog3_charge: switch.sunsynk_slot_3_grid_charge
+        prog4_time: time.sunsynk_slot_4_start
+        prog4_capacity: number.sunsynk_slot_4_battery
+        prog4_charge: switch.sunsynk_slot_4_grid_charge
+        prog5_time: time.sunsynk_slot_5_start
+        prog5_capacity: number.sunsynk_slot_5_battery
+        prog5_charge: switch.sunsynk_slot_5_grid_charge
+        prog6_time: time.sunsynk_slot_6_start
+        prog6_capacity: number.sunsynk_slot_6_battery
+        prog6_charge: switch.sunsynk_slot_6_grid_charge
+      grid_options:
+        columns: full
+  - type: grid
+    cards:
+    - type: heading
+      heading: Today
+    - type: tile
+      entity: sensor.sunsynk_day_pv_energy
+      name: Solar
+    - type: tile
+      entity: sensor.sunsynk_day_load_energy
+      name: House
+    - type: tile
+      entity: sensor.sunsynk_day_grid_import
+      name: Bought
+    - type: tile
+      entity: sensor.sunsynk_day_grid_export
+      name: Sold
+    - type: tile
+      entity: sensor.sunsynk_day_battery_charge
+      name: Battery in
+    - type: tile
+      entity: sensor.sunsynk_day_battery_discharge
+      name: Battery out
+    - type: heading
+      heading: Last 12 hours
+    - type: history-graph
+      hours_to_show: 12
+      grid_options:
+        columns: full
+      entities:
+      - entity: sensor.sunsynk_solar_power
+        name: Solar Power
+      - entity: sensor.sunsynk_load_power
+        name: Load Power
+      - entity: sensor.sunsynk_battery_power
+        name: Battery Power
+      - entity: sensor.sunsynk_grid_power
+        name: Grid Power
+- title: Controls
+  path: controls
+  type: sections
+  max_columns: 2
+  sections:
+  - type: grid
+    cards:
+    - type: heading
+      heading: Inverter settings
+    - type: entities
+      entities:
+      - entity: select.sunsynk_work_mode
+        name: Work Mode
+      - entity: switch.sunsynk_solar_sell
+        name: Solar Sell
+      - entity: number.sunsynk_battery_max_charge_current
+        name: Battery Max Charge Current
+      - entity: number.sunsynk_battery_max_discharge_current
+        name: Battery Max Discharge Current
+    - type: heading
+      heading: Grid charging
+    - type: entities
+      entities:
+      - entity: switch.sunsynk_grid_charge
+        name: Grid Charge
+      - entity: number.sunsynk_grid_charge_current
+        name: Grid Charge Current
+  - type: grid
+    cards:
+    - type: heading
+      heading: Timer
+    - type: entities
+      entities:
+      - entity: switch.sunsynk_time_of_use
+        name: Time of Use
+      - type: section
+        label: Slot 1
+      - entity: time.sunsynk_slot_1_start
+        name: Slot 1 Start
+      - entity: number.sunsynk_slot_1_power
+        name: Slot 1 Power
+      - entity: number.sunsynk_slot_1_battery
+        name: Slot 1 Battery
+      - entity: switch.sunsynk_slot_1_grid_charge
+        name: Slot 1 Grid Charge
+      - type: section
+        label: Slot 2
+      - entity: time.sunsynk_slot_2_start
+        name: Slot 2 Start
+      - entity: number.sunsynk_slot_2_power
+        name: Slot 2 Power
+      - entity: number.sunsynk_slot_2_battery
+        name: Slot 2 Battery
+      - entity: switch.sunsynk_slot_2_grid_charge
+        name: Slot 2 Grid Charge
+      - type: section
+        label: Slot 3
+      - entity: time.sunsynk_slot_3_start
+        name: Slot 3 Start
+      - entity: number.sunsynk_slot_3_power
+        name: Slot 3 Power
+      - entity: number.sunsynk_slot_3_battery
+        name: Slot 3 Battery
+      - entity: switch.sunsynk_slot_3_grid_charge
+        name: Slot 3 Grid Charge
+      - type: section
+        label: Slot 4
+      - entity: time.sunsynk_slot_4_start
+        name: Slot 4 Start
+      - entity: number.sunsynk_slot_4_power
+        name: Slot 4 Power
+      - entity: number.sunsynk_slot_4_battery
+        name: Slot 4 Battery
+      - entity: switch.sunsynk_slot_4_grid_charge
+        name: Slot 4 Grid Charge
+      - type: section
+        label: Slot 5
+      - entity: time.sunsynk_slot_5_start
+        name: Slot 5 Start
+      - entity: number.sunsynk_slot_5_power
+        name: Slot 5 Power
+      - entity: number.sunsynk_slot_5_battery
+        name: Slot 5 Battery
+      - entity: switch.sunsynk_slot_5_grid_charge
+        name: Slot 5 Grid Charge
+      - type: section
+        label: Slot 6
+      - entity: time.sunsynk_slot_6_start
+        name: Slot 6 Start
+      - entity: number.sunsynk_slot_6_power
+        name: Slot 6 Power
+      - entity: number.sunsynk_slot_6_battery
+        name: Slot 6 Battery
+      - entity: switch.sunsynk_slot_6_grid_charge
+        name: Slot 6 Grid Charge

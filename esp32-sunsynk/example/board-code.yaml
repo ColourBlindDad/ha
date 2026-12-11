@@ -1,0 +1,1963 @@
+# ---- Sunsynk readings and controls: paste this below the lines Device Builder made ----
+# Your inverter's limits, from its manual. These are a 3.6 kW's.
+substitutions:
+  max_power: "3600"
+  max_battery_current: "90"
+  max_solar_power: "4680"
+
+# Change these pins to match your wiring.
+uart:
+  id: rs485_uart
+  tx_pin: GPIO17  # module DI
+  rx_pin: GPIO16  # module RO
+  baud_rate: 9600
+  stop_bits: 1
+
+modbus:
+  id: rs485_bus
+  uart_id: rs485_uart
+  flow_control_pin: GPIO4  # module DE and RE, joined
+  turnaround_time: 100ms  # Short pause between questions to the inverter.
+
+# Two readers for the same inverter: live readings, and slower ones that change less often.
+modbus_controller:
+  - id: inverter
+    address: 0x01  # Match the inverter's Modbus address.
+    modbus_id: rs485_bus
+    update_interval: 10s  # How often live readings go to Home Assistant.
+    offline_skip_updates: 3
+  - id: inverter_slow
+    address: 0x01  # The same address as above.
+    modbus_id: rs485_bus
+    update_interval: 60s  # Day totals, temperatures and timer start times.
+    offline_skip_updates: 3
+
+# The time from Home Assistant, for the clock button.
+time:
+  - platform: homeassistant
+    id: ha_time
+
+sensor:
+  - platform: modbus_controller
+    id: battery_soc
+    name: "Battery SOC"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 184
+    value_type: U_WORD
+    unit_of_measurement: "%"
+    device_class: "battery"
+    state_class: "measurement"
+    accuracy_decimals: 0
+  # Battery Power: positive is discharging, negative is charging.
+  - platform: modbus_controller
+    id: battery_power
+    name: "Battery Power"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 190
+    value_type: S_WORD
+    unit_of_measurement: "W"
+    device_class: "power"
+    state_class: "measurement"
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    id: battery_current
+    name: "Battery Current"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 191
+    value_type: S_WORD
+    unit_of_measurement: "A"
+    device_class: "current"
+    state_class: "measurement"
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.01
+  - platform: modbus_controller
+    id: battery_voltage
+    name: "Battery Voltage"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 183
+    value_type: U_WORD
+    unit_of_measurement: "V"
+    device_class: "voltage"
+    state_class: "measurement"
+    accuracy_decimals: 2
+    filters:
+      - multiply: 0.01
+  - platform: modbus_controller
+    id: battery_temperature
+    name: "Battery Temperature"
+    modbus_controller_id: inverter_slow
+    register_type: holding
+    address: 182
+    value_type: U_WORD
+    unit_of_measurement: "°C"
+    device_class: "temperature"
+    state_class: "measurement"
+    accuracy_decimals: 1
+    filters:
+      - offset: -1000
+      - multiply: 0.1
+  - platform: modbus_controller
+    id: pv1_power
+    name: "PV1 Power"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 186
+    value_type: U_WORD
+    unit_of_measurement: "W"
+    device_class: "power"
+    state_class: "measurement"
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    id: pv2_power
+    name: "PV2 Power"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 187
+    value_type: U_WORD
+    unit_of_measurement: "W"
+    device_class: "power"
+    state_class: "measurement"
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    id: pv1_voltage
+    name: "PV1 Voltage"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 109
+    value_type: U_WORD
+    unit_of_measurement: "V"
+    device_class: "voltage"
+    state_class: "measurement"
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+  - platform: modbus_controller
+    id: pv1_current
+    name: "PV1 Current"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 110
+    value_type: U_WORD
+    unit_of_measurement: "A"
+    device_class: "current"
+    state_class: "measurement"
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+  - platform: modbus_controller
+    id: pv2_voltage
+    name: "PV2 Voltage"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 111
+    value_type: U_WORD
+    unit_of_measurement: "V"
+    device_class: "voltage"
+    state_class: "measurement"
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+  - platform: modbus_controller
+    id: pv2_current
+    name: "PV2 Current"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 112
+    value_type: U_WORD
+    unit_of_measurement: "A"
+    device_class: "current"
+    state_class: "measurement"
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+  - platform: template
+    id: solar_power
+    name: "Solar Power"
+    unit_of_measurement: "W"
+    device_class: "power"
+    state_class: "measurement"
+    accuracy_decimals: 0
+    update_interval: 10s
+    lambda: |-
+      return id(pv1_power).state + id(pv2_power).state;
+  # Grid Power and Grid CT Power: positive is buying, negative is selling.
+  - platform: modbus_controller
+    id: grid_power
+    name: "Grid Power"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 169
+    value_type: S_WORD
+    unit_of_measurement: "W"
+    device_class: "power"
+    state_class: "measurement"
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    id: grid_ct_power
+    name: "Grid CT Power"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 172
+    value_type: S_WORD
+    unit_of_measurement: "W"
+    device_class: "power"
+    state_class: "measurement"
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    id: grid_voltage
+    name: "Grid Voltage"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 152
+    value_type: U_WORD
+    unit_of_measurement: "V"
+    device_class: "voltage"
+    state_class: "measurement"
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+  - platform: modbus_controller
+    id: grid_frequency
+    name: "Grid Frequency"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 79
+    value_type: U_WORD
+    unit_of_measurement: "Hz"
+    device_class: "frequency"
+    state_class: "measurement"
+    accuracy_decimals: 2
+    filters:
+      - multiply: 0.01
+  - platform: modbus_controller
+    id: load_power
+    name: "Load Power"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 178
+    value_type: S_WORD
+    unit_of_measurement: "W"
+    device_class: "power"
+    state_class: "measurement"
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    id: inverter_power
+    name: "Inverter Power"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 175
+    value_type: S_WORD
+    unit_of_measurement: "W"
+    device_class: "power"
+    state_class: "measurement"
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    id: inverter_voltage
+    name: "Inverter Voltage"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 154
+    value_type: U_WORD
+    unit_of_measurement: "V"
+    device_class: "voltage"
+    state_class: "measurement"
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+  - platform: modbus_controller
+    id: inverter_frequency
+    name: "Inverter Frequency"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 193
+    value_type: U_WORD
+    unit_of_measurement: "Hz"
+    device_class: "frequency"
+    state_class: "measurement"
+    accuracy_decimals: 2
+    filters:
+      - multiply: 0.01
+  - platform: modbus_controller
+    id: dc_transformer_temperature
+    name: "DC Transformer Temperature"
+    modbus_controller_id: inverter_slow
+    register_type: holding
+    address: 90
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: "temperature"
+    state_class: "measurement"
+    accuracy_decimals: 1
+    filters:
+      - offset: -1000
+      - multiply: 0.1
+  - platform: modbus_controller
+    id: radiator_temperature
+    name: "Radiator Temperature"
+    modbus_controller_id: inverter_slow
+    register_type: holding
+    address: 91
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: "temperature"
+    state_class: "measurement"
+    accuracy_decimals: 1
+    filters:
+      - offset: -1000
+      - multiply: 0.1
+  - platform: modbus_controller
+    id: day_pv_energy
+    name: "Day PV Energy"
+    modbus_controller_id: inverter_slow
+    register_type: holding
+    address: 108
+    value_type: U_WORD
+    unit_of_measurement: "kWh"
+    device_class: "energy"
+    state_class: "total_increasing"
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+  - platform: modbus_controller
+    id: day_battery_charge
+    name: "Day Battery Charge"
+    modbus_controller_id: inverter_slow
+    register_type: holding
+    address: 70
+    value_type: U_WORD
+    unit_of_measurement: "kWh"
+    device_class: "energy"
+    state_class: "total_increasing"
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+  - platform: modbus_controller
+    id: day_battery_discharge
+    name: "Day Battery Discharge"
+    modbus_controller_id: inverter_slow
+    register_type: holding
+    address: 71
+    value_type: U_WORD
+    unit_of_measurement: "kWh"
+    device_class: "energy"
+    state_class: "total_increasing"
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+  - platform: modbus_controller
+    id: day_grid_import
+    name: "Day Grid Import"
+    modbus_controller_id: inverter_slow
+    register_type: holding
+    address: 76
+    value_type: U_WORD
+    unit_of_measurement: "kWh"
+    device_class: "energy"
+    state_class: "total_increasing"
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+  - platform: modbus_controller
+    id: day_grid_export
+    name: "Day Grid Export"
+    modbus_controller_id: inverter_slow
+    register_type: holding
+    address: 77
+    value_type: U_WORD
+    unit_of_measurement: "kWh"
+    device_class: "energy"
+    state_class: "total_increasing"
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+  - platform: modbus_controller
+    id: day_load_energy
+    name: "Day Load Energy"
+    modbus_controller_id: inverter_slow
+    register_type: holding
+    address: 84
+    value_type: U_WORD
+    unit_of_measurement: "kWh"
+    device_class: "energy"
+    state_class: "total_increasing"
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+
+  # Longer totals: this month, this year, and since the inverter was fitted.
+  - platform: modbus_controller
+    id: month_pv_energy
+    name: "Month PV Energy"
+    modbus_controller_id: inverter_slow
+    register_type: holding
+    address: 65
+    value_type: U_WORD
+    unit_of_measurement: "kWh"
+    device_class: "energy"
+    state_class: "total_increasing"
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+  - platform: modbus_controller
+    id: month_load_energy
+    name: "Month Load Energy"
+    modbus_controller_id: inverter_slow
+    register_type: holding
+    address: 66
+    value_type: U_WORD
+    unit_of_measurement: "kWh"
+    device_class: "energy"
+    state_class: "total_increasing"
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+  - platform: modbus_controller
+    id: year_pv_energy
+    name: "Year PV Energy"
+    modbus_controller_id: inverter_slow
+    register_type: holding
+    address: 68
+    value_type: U_DWORD_R
+    unit_of_measurement: "kWh"
+    device_class: "energy"
+    state_class: "total_increasing"
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+  - platform: modbus_controller
+    id: year_load_energy
+    name: "Year Load Energy"
+    modbus_controller_id: inverter_slow
+    register_type: holding
+    address: 87
+    value_type: U_DWORD_R
+    unit_of_measurement: "kWh"
+    device_class: "energy"
+    state_class: "total_increasing"
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+  - platform: modbus_controller
+    id: total_pv_energy
+    name: "Total PV Energy"
+    modbus_controller_id: inverter_slow
+    register_type: holding
+    address: 96
+    value_type: U_DWORD_R
+    unit_of_measurement: "kWh"
+    device_class: "energy"
+    state_class: "total_increasing"
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+  - platform: modbus_controller
+    id: total_load_energy
+    name: "Total Load Energy"
+    modbus_controller_id: inverter_slow
+    register_type: holding
+    address: 85
+    value_type: U_DWORD_R
+    unit_of_measurement: "kWh"
+    device_class: "energy"
+    state_class: "total_increasing"
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+  - platform: modbus_controller
+    id: total_grid_import_low
+    internal: true
+    modbus_controller_id: inverter_slow
+    register_type: holding
+    address: 78
+    value_type: U_WORD
+  - platform: modbus_controller
+    id: total_grid_import_high
+    internal: true
+    modbus_controller_id: inverter_slow
+    register_type: holding
+    address: 80
+    value_type: U_WORD
+  - platform: template
+    id: total_grid_import
+    name: "Total Grid Import"
+    unit_of_measurement: "kWh"
+    device_class: "energy"
+    state_class: "total_increasing"
+    accuracy_decimals: 1
+    update_interval: 60s
+    lambda: |-
+      const float low = id(total_grid_import_low).state;
+      const float high = id(total_grid_import_high).state;
+      if (isnan(low) || isnan(high)) return {};
+      return (high * 65536.0f + low) * 0.1f;
+  - platform: modbus_controller
+    id: total_grid_export
+    name: "Total Grid Export"
+    modbus_controller_id: inverter_slow
+    register_type: holding
+    address: 81
+    value_type: U_DWORD_R
+    unit_of_measurement: "kWh"
+    device_class: "energy"
+    state_class: "total_increasing"
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+  - platform: modbus_controller
+    id: total_battery_charge
+    name: "Total Battery Charge"
+    modbus_controller_id: inverter_slow
+    register_type: holding
+    address: 72
+    value_type: U_DWORD_R
+    unit_of_measurement: "kWh"
+    device_class: "energy"
+    state_class: "total_increasing"
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+  - platform: modbus_controller
+    id: total_battery_discharge
+    name: "Total Battery Discharge"
+    modbus_controller_id: inverter_slow
+    register_type: holding
+    address: 74
+    value_type: U_DWORD_R
+    unit_of_measurement: "kWh"
+    device_class: "energy"
+    state_class: "total_increasing"
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+
+  # The battery's own management system (BMS), as the battery reports it to the inverter.
+  - platform: modbus_controller
+    id: bms_soc
+    name: "BMS SOC"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 316
+    value_type: U_WORD
+    unit_of_measurement: "%"
+    device_class: "battery"
+    state_class: "measurement"
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    id: bms_voltage
+    name: "BMS Voltage"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 317
+    value_type: U_WORD
+    unit_of_measurement: "V"
+    device_class: "voltage"
+    state_class: "measurement"
+    accuracy_decimals: 2
+    filters:
+      - multiply: 0.01
+  - platform: modbus_controller
+    id: bms_current
+    name: "BMS Current"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 318
+    value_type: S_WORD
+    unit_of_measurement: "A"
+    device_class: "current"
+    state_class: "measurement"
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    id: bms_temperature
+    name: "BMS Temperature"
+    modbus_controller_id: inverter_slow
+    register_type: holding
+    address: 319
+    value_type: U_WORD
+    unit_of_measurement: "°C"
+    device_class: "temperature"
+    state_class: "measurement"
+    accuracy_decimals: 1
+    filters:
+      - offset: -1000
+      - multiply: 0.1
+  - platform: modbus_controller
+    id: bms_charge_current_limit
+    name: "BMS Charge Current Limit"
+    modbus_controller_id: inverter_slow
+    register_type: holding
+    address: 314
+    value_type: S_WORD
+    unit_of_measurement: "A"
+    device_class: "current"
+    state_class: "measurement"
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    id: bms_discharge_current_limit
+    name: "BMS Discharge Current Limit"
+    modbus_controller_id: inverter_slow
+    register_type: holding
+    address: 315
+    value_type: S_WORD
+    unit_of_measurement: "A"
+    device_class: "current"
+    state_class: "measurement"
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    id: bms_charge_voltage
+    name: "BMS Charge Voltage"
+    entity_category: diagnostic
+    modbus_controller_id: inverter_slow
+    register_type: holding
+    address: 312
+    value_type: U_WORD
+    unit_of_measurement: "V"
+    device_class: "voltage"
+    accuracy_decimals: 2
+    filters:
+      - multiply: 0.01
+  - platform: modbus_controller
+    id: battery_capacity
+    name: "Battery Capacity"
+    entity_category: diagnostic
+    modbus_controller_id: inverter_slow
+    register_type: holding
+    address: 204
+    value_type: U_WORD
+    unit_of_measurement: "Ah"
+    accuracy_decimals: 0
+
+  # Battery settings, read only: change these on the inverter's own screen.
+  - platform: modbus_controller
+    id: battery_shutdown_capacity
+    name: "Battery Shutdown Capacity"
+    entity_category: diagnostic
+    modbus_controller_id: inverter_slow
+    register_type: holding
+    address: 217
+    value_type: U_WORD
+    unit_of_measurement: "%"
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    id: battery_restart_capacity
+    name: "Battery Restart Capacity"
+    entity_category: diagnostic
+    modbus_controller_id: inverter_slow
+    register_type: holding
+    address: 218
+    value_type: U_WORD
+    unit_of_measurement: "%"
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    id: battery_low_capacity
+    name: "Battery Low Capacity"
+    entity_category: diagnostic
+    modbus_controller_id: inverter_slow
+    register_type: holding
+    address: 219
+    value_type: U_WORD
+    unit_of_measurement: "%"
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    id: battery_shutdown_voltage
+    name: "Battery Shutdown Voltage"
+    entity_category: diagnostic
+    modbus_controller_id: inverter_slow
+    register_type: holding
+    address: 220
+    value_type: U_WORD
+    unit_of_measurement: "V"
+    device_class: "voltage"
+    accuracy_decimals: 2
+    filters:
+      - multiply: 0.01
+  - platform: modbus_controller
+    id: battery_restart_voltage
+    name: "Battery Restart Voltage"
+    entity_category: diagnostic
+    modbus_controller_id: inverter_slow
+    register_type: holding
+    address: 221
+    value_type: U_WORD
+    unit_of_measurement: "V"
+    device_class: "voltage"
+    accuracy_decimals: 2
+    filters:
+      - multiply: 0.01
+  - platform: modbus_controller
+    id: battery_low_voltage
+    name: "Battery Low Voltage"
+    entity_category: diagnostic
+    modbus_controller_id: inverter_slow
+    register_type: holding
+    address: 222
+    value_type: U_WORD
+    unit_of_measurement: "V"
+    device_class: "voltage"
+    accuracy_decimals: 2
+    filters:
+      - multiply: 0.01
+  - platform: modbus_controller
+    id: battery_equalization_voltage
+    name: "Battery Equalization Voltage"
+    entity_category: diagnostic
+    modbus_controller_id: inverter_slow
+    register_type: holding
+    address: 201
+    value_type: U_WORD
+    unit_of_measurement: "V"
+    device_class: "voltage"
+    accuracy_decimals: 2
+    filters:
+      - multiply: 0.01
+  - platform: modbus_controller
+    id: battery_absorption_voltage
+    name: "Battery Absorption Voltage"
+    entity_category: diagnostic
+    modbus_controller_id: inverter_slow
+    register_type: holding
+    address: 202
+    value_type: U_WORD
+    unit_of_measurement: "V"
+    device_class: "voltage"
+    accuracy_decimals: 2
+    filters:
+      - multiply: 0.01
+  - platform: modbus_controller
+    id: battery_float_voltage
+    name: "Battery Float Voltage"
+    entity_category: diagnostic
+    modbus_controller_id: inverter_slow
+    register_type: holding
+    address: 203
+    value_type: U_WORD
+    unit_of_measurement: "V"
+    device_class: "voltage"
+    accuracy_decimals: 2
+    filters:
+      - multiply: 0.01
+
+  # More detail: each phase (L2 stays at 0 in a single-phase home), currents, the AUX port, and the essential (backup) and non-essential loads.
+  - platform: modbus_controller
+    id: grid_l1_power
+    name: "Grid L1 Power"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 167
+    value_type: S_WORD
+    unit_of_measurement: "W"
+    device_class: "power"
+    state_class: "measurement"
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    id: grid_l2_power
+    name: "Grid L2 Power"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 168
+    value_type: S_WORD
+    unit_of_measurement: "W"
+    device_class: "power"
+    state_class: "measurement"
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    id: load_l1_power
+    name: "Load L1 Power"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 176
+    value_type: S_WORD
+    unit_of_measurement: "W"
+    device_class: "power"
+    state_class: "measurement"
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    id: load_l2_power
+    name: "Load L2 Power"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 177
+    value_type: S_WORD
+    unit_of_measurement: "W"
+    device_class: "power"
+    state_class: "measurement"
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    id: grid_current
+    name: "Grid Current"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 160
+    value_type: S_WORD
+    unit_of_measurement: "A"
+    device_class: "current"
+    state_class: "measurement"
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.01
+  - platform: modbus_controller
+    id: inverter_current
+    name: "Inverter Current"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 164
+    value_type: S_WORD
+    unit_of_measurement: "A"
+    device_class: "current"
+    state_class: "measurement"
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.01
+  - platform: modbus_controller
+    id: aux_power
+    name: "AUX Power"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 166
+    value_type: S_WORD
+    unit_of_measurement: "W"
+    device_class: "power"
+    state_class: "measurement"
+    accuracy_decimals: 0
+  - platform: modbus_controller
+    id: load_frequency
+    name: "Load Frequency"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 192
+    value_type: U_WORD
+    unit_of_measurement: "Hz"
+    device_class: "frequency"
+    state_class: "measurement"
+    accuracy_decimals: 2
+    filters:
+      - multiply: 0.01
+  - platform: template
+    id: essential_power
+    name: "Essential Power"
+    unit_of_measurement: "W"
+    device_class: "power"
+    state_class: "measurement"
+    accuracy_decimals: 0
+    update_interval: 10s
+    lambda: |-
+      return id(inverter_power).state + id(grid_l1_power).state - id(aux_power).state;
+  - platform: template
+    id: nonessential_power
+    name: "Non-Essential Power"
+    unit_of_measurement: "W"
+    device_class: "power"
+    state_class: "measurement"
+    accuracy_decimals: 0
+    update_interval: 10s
+    lambda: |-
+      return std::max(0.0f, id(grid_ct_power).state - id(grid_l1_power).state);
+  - platform: modbus_controller
+    id: rated_power
+    name: "Rated Power"
+    entity_category: diagnostic
+    modbus_controller_id: inverter_slow
+    register_type: holding
+    address: 16
+    value_type: U_DWORD_R
+    unit_of_measurement: "W"
+    device_class: "power"
+    accuracy_decimals: 0
+    filters:
+      - multiply: 0.1
+  - platform: wifi_signal
+    id: wifi_signal_strength
+    name: "WiFi Signal"
+    entity_category: diagnostic
+    update_interval: 60s
+
+binary_sensor:
+  - platform: modbus_controller
+    id: grid_connected
+    name: "Grid Connected"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 194
+    device_class: "connectivity"
+    bitmask: 65535
+  - platform: modbus_controller
+    id: inverter_enabled
+    name: "Inverter Enabled"
+    entity_category: diagnostic
+    modbus_controller_id: inverter_slow
+    register_type: holding
+    address: 43
+    device_class: "running"
+    bitmask: 1
+
+text_sensor:
+  - platform: modbus_controller
+    id: inverter_status
+    name: "Inverter Status"
+    modbus_controller_id: inverter_slow
+    register_type: holding
+    address: 59
+    raw_encode: HEXBYTES
+    lambda: |-
+      auto value = modbus::helpers::word_from_hex_str(x, 0);
+      switch (static_cast<int>(value)) {
+        case 0: return {"Standby"};
+        case 1: return {"Self-checking"};
+        case 2: return {"Normal"};
+        case 3: return {"Alarm"};
+        case 4: return {"Fault"};
+        default: return {"Unknown"};
+      }
+  - platform: modbus_controller
+    id: bms_status
+    name: "BMS Status"
+    icon: "mdi:battery-heart-variant"
+    modbus_controller_id: inverter_slow
+    register_type: holding
+    address: 322
+    response_size: 4
+    raw_encode: HEXBYTES
+    lambda: |-
+      const uint16_t alarm = modbus::helpers::word_from_hex_str(x, 0);
+      const uint16_t fault = modbus::helpers::word_from_hex_str(x, 2);
+      if (!alarm && !fault) return {"OK"};
+      char text[32];
+      if (alarm && fault) snprintf(text, sizeof(text), "Alarm %04X, Fault %04X", alarm, fault);
+      else if (alarm) snprintf(text, sizeof(text), "Alarm %04X", alarm);
+      else snprintf(text, sizeof(text), "Fault %04X", fault);
+      return {text};
+
+  # Inverter status and details.
+  - platform: modbus_controller
+    id: inverter_fault
+    name: "Inverter Fault"
+    icon: "mdi:alert-circle-outline"
+    modbus_controller_id: inverter_slow
+    register_type: holding
+    address: 103
+    response_size: 8
+    raw_encode: HEXBYTES
+    lambda: |-
+      std::string faults;
+      for (uint8_t word = 0; word < 4; word++) {
+        const uint16_t bits = modbus::helpers::word_from_hex_str(x, word * 2);
+        for (uint8_t bit = 0; bit < 16; bit++) {
+          if (!(bits & (1 << bit))) continue;
+          char code[5];
+          snprintf(code, sizeof(code), "F%02u", static_cast<unsigned>(word * 16 + bit + 1));
+          if (!faults.empty()) faults += ", ";
+          faults += code;
+        }
+      }
+      if (faults.empty()) return {"No faults"};
+      return faults;
+  - platform: modbus_controller
+    id: control_board_firmware
+    name: "Control Board Firmware"
+    icon: "mdi:chip"
+    entity_category: diagnostic
+    modbus_controller_id: inverter_slow
+    register_type: holding
+    address: 13
+    raw_encode: HEXBYTES
+    lambda: |-
+      char text[5];
+      snprintf(text, sizeof(text), "%04X", modbus::helpers::word_from_hex_str(x, 0));
+      return {text};
+  - platform: modbus_controller
+    id: comms_board_firmware
+    name: "Comms Board Firmware"
+    icon: "mdi:chip"
+    entity_category: diagnostic
+    modbus_controller_id: inverter_slow
+    register_type: holding
+    address: 14
+    raw_encode: HEXBYTES
+    lambda: |-
+      char text[5];
+      snprintf(text, sizeof(text), "%04X", modbus::helpers::word_from_hex_str(x, 0));
+      return {text};
+  - platform: modbus_controller
+    id: inverter_serial
+    name: "Inverter Serial Number"
+    icon: "mdi:identifier"
+    entity_category: diagnostic
+    disabled_by_default: true
+    modbus_controller_id: inverter_slow
+    register_type: holding
+    address: 3
+    response_size: 10
+
+select:
+  - platform: modbus_controller
+    id: work_mode
+    name: "Work Mode"
+    icon: "mdi:home-lightning-bolt-outline"
+    modbus_controller_id: inverter
+    address: 244
+    use_write_multiple: true
+    optionsmap:
+      "Selling First": 0
+      "Zero Export + Limit to Load Only": 1
+      "Limited to Home": 2
+
+  # Advanced inverter settings (off until you turn them on in Home Assistant).
+  - platform: modbus_controller
+    id: energy_pattern
+    name: "Energy Pattern"
+    icon: "mdi:swap-vertical-bold"
+    entity_category: config
+    disabled_by_default: true
+    modbus_controller_id: inverter
+    address: 243
+    use_write_multiple: true
+    optionsmap:
+      "Battery First": 0
+      "Load First": 1
+  - platform: modbus_controller
+    id: aux_port
+    name: "AUX Port Use"
+    icon: "mdi:power-plug-outline"
+    entity_category: config
+    disabled_by_default: true
+    modbus_controller_id: inverter
+    address: 235
+    use_write_multiple: true
+    optionsmap:
+      "Disabled": 0
+      "Smart Load": 1
+      "Generator Input": 2
+
+switch:
+  - platform: modbus_controller
+    id: solar_sell
+    name: "Solar Sell"
+    icon: "mdi:transmission-tower-export"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 247
+    use_write_multiple: true
+    bitmask: 1
+    restore_mode: DISABLED
+  - platform: modbus_controller
+    id: grid_charge
+    name: "Grid Charge"
+    icon: "mdi:transmission-tower-import"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 232
+    use_write_multiple: true
+    bitmask: 1
+    restore_mode: DISABLED
+  - platform: modbus_controller
+    id: time_of_use
+    name: "Time of Use"
+    icon: "mdi:timer-outline"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 248
+    use_write_multiple: true
+    bitmask: 1
+    restore_mode: DISABLED
+    # This register holds other settings too, so change only this switch's bit.
+    write_lambda: |-
+      auto *raw = id(time_of_use_raw);
+      if (!raw->has_state() || isnan(raw->state)) return {};
+      const auto word = static_cast<uint16_t>(raw->state);
+      raw->make_call().set_value((word & 0xFFFE) | (x ? 0x0001 : 0)).perform();
+      item->publish_state(x);
+      return {};
+  - platform: modbus_controller
+    id: slot1_grid_charge
+    name: "Slot 1 Grid Charge"
+    icon: "mdi:transmission-tower-import"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 274
+    use_write_multiple: true
+    bitmask: 1
+    restore_mode: DISABLED
+    # This register holds other settings too, so change only this switch's bit.
+    write_lambda: |-
+      auto *raw = id(slot1_grid_charge_raw);
+      if (!raw->has_state() || isnan(raw->state)) return {};
+      const auto word = static_cast<uint16_t>(raw->state);
+      raw->make_call().set_value((word & 0xFFFE) | (x ? 0x0001 : 0)).perform();
+      item->publish_state(x);
+      return {};
+  - platform: modbus_controller
+    id: slot2_grid_charge
+    name: "Slot 2 Grid Charge"
+    icon: "mdi:transmission-tower-import"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 275
+    use_write_multiple: true
+    bitmask: 1
+    restore_mode: DISABLED
+    # This register holds other settings too, so change only this switch's bit.
+    write_lambda: |-
+      auto *raw = id(slot2_grid_charge_raw);
+      if (!raw->has_state() || isnan(raw->state)) return {};
+      const auto word = static_cast<uint16_t>(raw->state);
+      raw->make_call().set_value((word & 0xFFFE) | (x ? 0x0001 : 0)).perform();
+      item->publish_state(x);
+      return {};
+  - platform: modbus_controller
+    id: slot3_grid_charge
+    name: "Slot 3 Grid Charge"
+    icon: "mdi:transmission-tower-import"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 276
+    use_write_multiple: true
+    bitmask: 1
+    restore_mode: DISABLED
+    # This register holds other settings too, so change only this switch's bit.
+    write_lambda: |-
+      auto *raw = id(slot3_grid_charge_raw);
+      if (!raw->has_state() || isnan(raw->state)) return {};
+      const auto word = static_cast<uint16_t>(raw->state);
+      raw->make_call().set_value((word & 0xFFFE) | (x ? 0x0001 : 0)).perform();
+      item->publish_state(x);
+      return {};
+  - platform: modbus_controller
+    id: slot4_grid_charge
+    name: "Slot 4 Grid Charge"
+    icon: "mdi:transmission-tower-import"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 277
+    use_write_multiple: true
+    bitmask: 1
+    restore_mode: DISABLED
+    # This register holds other settings too, so change only this switch's bit.
+    write_lambda: |-
+      auto *raw = id(slot4_grid_charge_raw);
+      if (!raw->has_state() || isnan(raw->state)) return {};
+      const auto word = static_cast<uint16_t>(raw->state);
+      raw->make_call().set_value((word & 0xFFFE) | (x ? 0x0001 : 0)).perform();
+      item->publish_state(x);
+      return {};
+  - platform: modbus_controller
+    id: slot5_grid_charge
+    name: "Slot 5 Grid Charge"
+    icon: "mdi:transmission-tower-import"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 278
+    use_write_multiple: true
+    bitmask: 1
+    restore_mode: DISABLED
+    # This register holds other settings too, so change only this switch's bit.
+    write_lambda: |-
+      auto *raw = id(slot5_grid_charge_raw);
+      if (!raw->has_state() || isnan(raw->state)) return {};
+      const auto word = static_cast<uint16_t>(raw->state);
+      raw->make_call().set_value((word & 0xFFFE) | (x ? 0x0001 : 0)).perform();
+      item->publish_state(x);
+      return {};
+  - platform: modbus_controller
+    id: slot6_grid_charge
+    name: "Slot 6 Grid Charge"
+    icon: "mdi:transmission-tower-import"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 279
+    use_write_multiple: true
+    bitmask: 1
+    restore_mode: DISABLED
+    # This register holds other settings too, so change only this switch's bit.
+    write_lambda: |-
+      auto *raw = id(slot6_grid_charge_raw);
+      if (!raw->has_state() || isnan(raw->state)) return {};
+      const auto word = static_cast<uint16_t>(raw->state);
+      raw->make_call().set_value((word & 0xFFFE) | (x ? 0x0001 : 0)).perform();
+      item->publish_state(x);
+      return {};
+  - platform: modbus_controller
+    id: slot1_gen_charge
+    name: "Slot 1 Generator Charge"
+    icon: "mdi:engine"
+    disabled_by_default: true
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 274
+    use_write_multiple: true
+    bitmask: 2
+    restore_mode: DISABLED
+    # This register holds other settings too, so change only this switch's bit.
+    write_lambda: |-
+      auto *raw = id(slot1_grid_charge_raw);
+      if (!raw->has_state() || isnan(raw->state)) return {};
+      const auto word = static_cast<uint16_t>(raw->state);
+      raw->make_call().set_value((word & 0xFFFD) | (x ? 0x0002 : 0)).perform();
+      item->publish_state(x);
+      return {};
+  - platform: modbus_controller
+    id: slot2_gen_charge
+    name: "Slot 2 Generator Charge"
+    icon: "mdi:engine"
+    disabled_by_default: true
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 275
+    use_write_multiple: true
+    bitmask: 2
+    restore_mode: DISABLED
+    # This register holds other settings too, so change only this switch's bit.
+    write_lambda: |-
+      auto *raw = id(slot2_grid_charge_raw);
+      if (!raw->has_state() || isnan(raw->state)) return {};
+      const auto word = static_cast<uint16_t>(raw->state);
+      raw->make_call().set_value((word & 0xFFFD) | (x ? 0x0002 : 0)).perform();
+      item->publish_state(x);
+      return {};
+  - platform: modbus_controller
+    id: slot3_gen_charge
+    name: "Slot 3 Generator Charge"
+    icon: "mdi:engine"
+    disabled_by_default: true
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 276
+    use_write_multiple: true
+    bitmask: 2
+    restore_mode: DISABLED
+    # This register holds other settings too, so change only this switch's bit.
+    write_lambda: |-
+      auto *raw = id(slot3_grid_charge_raw);
+      if (!raw->has_state() || isnan(raw->state)) return {};
+      const auto word = static_cast<uint16_t>(raw->state);
+      raw->make_call().set_value((word & 0xFFFD) | (x ? 0x0002 : 0)).perform();
+      item->publish_state(x);
+      return {};
+  - platform: modbus_controller
+    id: slot4_gen_charge
+    name: "Slot 4 Generator Charge"
+    icon: "mdi:engine"
+    disabled_by_default: true
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 277
+    use_write_multiple: true
+    bitmask: 2
+    restore_mode: DISABLED
+    # This register holds other settings too, so change only this switch's bit.
+    write_lambda: |-
+      auto *raw = id(slot4_grid_charge_raw);
+      if (!raw->has_state() || isnan(raw->state)) return {};
+      const auto word = static_cast<uint16_t>(raw->state);
+      raw->make_call().set_value((word & 0xFFFD) | (x ? 0x0002 : 0)).perform();
+      item->publish_state(x);
+      return {};
+  - platform: modbus_controller
+    id: slot5_gen_charge
+    name: "Slot 5 Generator Charge"
+    icon: "mdi:engine"
+    disabled_by_default: true
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 278
+    use_write_multiple: true
+    bitmask: 2
+    restore_mode: DISABLED
+    # This register holds other settings too, so change only this switch's bit.
+    write_lambda: |-
+      auto *raw = id(slot5_grid_charge_raw);
+      if (!raw->has_state() || isnan(raw->state)) return {};
+      const auto word = static_cast<uint16_t>(raw->state);
+      raw->make_call().set_value((word & 0xFFFD) | (x ? 0x0002 : 0)).perform();
+      item->publish_state(x);
+      return {};
+  - platform: modbus_controller
+    id: slot6_gen_charge
+    name: "Slot 6 Generator Charge"
+    icon: "mdi:engine"
+    disabled_by_default: true
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 279
+    use_write_multiple: true
+    bitmask: 2
+    restore_mode: DISABLED
+    # This register holds other settings too, so change only this switch's bit.
+    write_lambda: |-
+      auto *raw = id(slot6_grid_charge_raw);
+      if (!raw->has_state() || isnan(raw->state)) return {};
+      const auto word = static_cast<uint16_t>(raw->state);
+      raw->make_call().set_value((word & 0xFFFD) | (x ? 0x0002 : 0)).perform();
+      item->publish_state(x);
+      return {};
+  - platform: modbus_controller
+    id: generator_charge
+    name: "Generator Charge"
+    icon: "mdi:engine"
+    entity_category: config
+    disabled_by_default: true
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 231
+    use_write_multiple: true
+    bitmask: 1
+    restore_mode: DISABLED
+  - platform: modbus_controller
+    id: grid_peak_shaving
+    name: "Grid Peak Shaving"
+    icon: "mdi:chart-bell-curve-cumulative"
+    entity_category: config
+    disabled_by_default: true
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 280
+    use_write_multiple: true
+    bitmask: 256
+    restore_mode: DISABLED
+    # This register holds other settings too, so change only this switch's bit.
+    write_lambda: |-
+      auto *raw = id(grid_peak_shaving_raw);
+      if (!raw->has_state() || isnan(raw->state)) return {};
+      const auto word = static_cast<uint16_t>(raw->state);
+      raw->make_call().set_value((word & 0xFEFF) | (x ? 0x0100 : 0)).perform();
+      item->publish_state(x);
+      return {};
+
+number:
+  - platform: modbus_controller
+    id: grid_charge_current
+    name: "Grid Charge Current"
+    icon: "mdi:current-dc"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 230
+    value_type: U_WORD
+    use_write_multiple: true
+    unit_of_measurement: "A"
+    min_value: 0
+    max_value: ${max_battery_current}
+    step: 1
+  - platform: modbus_controller
+    id: battery_max_charge_current
+    name: "Battery Max Charge Current"
+    icon: "mdi:battery-arrow-up"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 210
+    value_type: U_WORD
+    use_write_multiple: true
+    unit_of_measurement: "A"
+    min_value: 0
+    max_value: ${max_battery_current}
+    step: 1
+  - platform: modbus_controller
+    id: battery_max_discharge_current
+    name: "Battery Max Discharge Current"
+    icon: "mdi:battery-arrow-down"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 211
+    value_type: U_WORD
+    use_write_multiple: true
+    unit_of_measurement: "A"
+    min_value: 0
+    max_value: ${max_battery_current}
+    step: 1
+  - platform: modbus_controller
+    id: time_of_use_raw
+    internal: true
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 248
+    value_type: U_WORD
+    use_write_multiple: true
+    min_value: 0
+    max_value: 65535
+    step: 1
+  - platform: modbus_controller
+    id: slot1_start_raw
+    internal: true
+    modbus_controller_id: inverter_slow
+    register_type: holding
+    address: 250
+    value_type: U_WORD
+    use_write_multiple: true
+    min_value: 0
+    max_value: 2359
+    step: 1
+  - platform: modbus_controller
+    id: slot1_power
+    name: "Slot 1 Power"
+    icon: "mdi:flash"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 256
+    value_type: U_WORD
+    use_write_multiple: true
+    unit_of_measurement: "W"
+    min_value: 0
+    max_value: ${max_power}
+    step: 100
+  - platform: modbus_controller
+    id: slot1_battery
+    name: "Slot 1 Battery"
+    icon: "mdi:battery-50"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 268
+    value_type: U_WORD
+    use_write_multiple: true
+    unit_of_measurement: "%"
+    min_value: 0
+    max_value: 100
+    step: 1
+  - platform: modbus_controller
+    id: slot1_grid_charge_raw
+    internal: true
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 274
+    value_type: U_WORD
+    use_write_multiple: true
+    min_value: 0
+    max_value: 65535
+    step: 1
+  - platform: modbus_controller
+    id: slot2_start_raw
+    internal: true
+    modbus_controller_id: inverter_slow
+    register_type: holding
+    address: 251
+    value_type: U_WORD
+    use_write_multiple: true
+    min_value: 0
+    max_value: 2359
+    step: 1
+  - platform: modbus_controller
+    id: slot2_power
+    name: "Slot 2 Power"
+    icon: "mdi:flash"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 257
+    value_type: U_WORD
+    use_write_multiple: true
+    unit_of_measurement: "W"
+    min_value: 0
+    max_value: ${max_power}
+    step: 100
+  - platform: modbus_controller
+    id: slot2_battery
+    name: "Slot 2 Battery"
+    icon: "mdi:battery-50"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 269
+    value_type: U_WORD
+    use_write_multiple: true
+    unit_of_measurement: "%"
+    min_value: 0
+    max_value: 100
+    step: 1
+  - platform: modbus_controller
+    id: slot2_grid_charge_raw
+    internal: true
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 275
+    value_type: U_WORD
+    use_write_multiple: true
+    min_value: 0
+    max_value: 65535
+    step: 1
+  - platform: modbus_controller
+    id: slot3_start_raw
+    internal: true
+    modbus_controller_id: inverter_slow
+    register_type: holding
+    address: 252
+    value_type: U_WORD
+    use_write_multiple: true
+    min_value: 0
+    max_value: 2359
+    step: 1
+  - platform: modbus_controller
+    id: slot3_power
+    name: "Slot 3 Power"
+    icon: "mdi:flash"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 258
+    value_type: U_WORD
+    use_write_multiple: true
+    unit_of_measurement: "W"
+    min_value: 0
+    max_value: ${max_power}
+    step: 100
+  - platform: modbus_controller
+    id: slot3_battery
+    name: "Slot 3 Battery"
+    icon: "mdi:battery-50"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 270
+    value_type: U_WORD
+    use_write_multiple: true
+    unit_of_measurement: "%"
+    min_value: 0
+    max_value: 100
+    step: 1
+  - platform: modbus_controller
+    id: slot3_grid_charge_raw
+    internal: true
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 276
+    value_type: U_WORD
+    use_write_multiple: true
+    min_value: 0
+    max_value: 65535
+    step: 1
+  - platform: modbus_controller
+    id: slot4_start_raw
+    internal: true
+    modbus_controller_id: inverter_slow
+    register_type: holding
+    address: 253
+    value_type: U_WORD
+    use_write_multiple: true
+    min_value: 0
+    max_value: 2359
+    step: 1
+  - platform: modbus_controller
+    id: slot4_power
+    name: "Slot 4 Power"
+    icon: "mdi:flash"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 259
+    value_type: U_WORD
+    use_write_multiple: true
+    unit_of_measurement: "W"
+    min_value: 0
+    max_value: ${max_power}
+    step: 100
+  - platform: modbus_controller
+    id: slot4_battery
+    name: "Slot 4 Battery"
+    icon: "mdi:battery-50"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 271
+    value_type: U_WORD
+    use_write_multiple: true
+    unit_of_measurement: "%"
+    min_value: 0
+    max_value: 100
+    step: 1
+  - platform: modbus_controller
+    id: slot4_grid_charge_raw
+    internal: true
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 277
+    value_type: U_WORD
+    use_write_multiple: true
+    min_value: 0
+    max_value: 65535
+    step: 1
+  - platform: modbus_controller
+    id: slot5_start_raw
+    internal: true
+    modbus_controller_id: inverter_slow
+    register_type: holding
+    address: 254
+    value_type: U_WORD
+    use_write_multiple: true
+    min_value: 0
+    max_value: 2359
+    step: 1
+  - platform: modbus_controller
+    id: slot5_power
+    name: "Slot 5 Power"
+    icon: "mdi:flash"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 260
+    value_type: U_WORD
+    use_write_multiple: true
+    unit_of_measurement: "W"
+    min_value: 0
+    max_value: ${max_power}
+    step: 100
+  - platform: modbus_controller
+    id: slot5_battery
+    name: "Slot 5 Battery"
+    icon: "mdi:battery-50"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 272
+    value_type: U_WORD
+    use_write_multiple: true
+    unit_of_measurement: "%"
+    min_value: 0
+    max_value: 100
+    step: 1
+  - platform: modbus_controller
+    id: slot5_grid_charge_raw
+    internal: true
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 278
+    value_type: U_WORD
+    use_write_multiple: true
+    min_value: 0
+    max_value: 65535
+    step: 1
+  - platform: modbus_controller
+    id: slot6_start_raw
+    internal: true
+    modbus_controller_id: inverter_slow
+    register_type: holding
+    address: 255
+    value_type: U_WORD
+    use_write_multiple: true
+    min_value: 0
+    max_value: 2359
+    step: 1
+  - platform: modbus_controller
+    id: slot6_power
+    name: "Slot 6 Power"
+    icon: "mdi:flash"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 261
+    value_type: U_WORD
+    use_write_multiple: true
+    unit_of_measurement: "W"
+    min_value: 0
+    max_value: ${max_power}
+    step: 100
+  - platform: modbus_controller
+    id: slot6_battery
+    name: "Slot 6 Battery"
+    icon: "mdi:battery-50"
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 273
+    value_type: U_WORD
+    use_write_multiple: true
+    unit_of_measurement: "%"
+    min_value: 0
+    max_value: 100
+    step: 1
+  - platform: modbus_controller
+    id: slot6_grid_charge_raw
+    internal: true
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 279
+    value_type: U_WORD
+    use_write_multiple: true
+    min_value: 0
+    max_value: 65535
+    step: 1
+
+  # Advanced (off until you turn them on in Home Assistant): battery voltage per slot, and generator charging per slot.
+  - platform: modbus_controller
+    id: slot1_voltage
+    name: "Slot 1 Voltage"
+    icon: "mdi:battery-charging-medium"
+    disabled_by_default: true
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 262
+    value_type: U_WORD
+    use_write_multiple: true
+    unit_of_measurement: "V"
+    min_value: 41
+    max_value: 60
+    step: 0.1
+    multiply: 100  # The inverter stores V x 100.
+  - platform: modbus_controller
+    id: slot2_voltage
+    name: "Slot 2 Voltage"
+    icon: "mdi:battery-charging-medium"
+    disabled_by_default: true
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 263
+    value_type: U_WORD
+    use_write_multiple: true
+    unit_of_measurement: "V"
+    min_value: 41
+    max_value: 60
+    step: 0.1
+    multiply: 100  # The inverter stores V x 100.
+  - platform: modbus_controller
+    id: slot3_voltage
+    name: "Slot 3 Voltage"
+    icon: "mdi:battery-charging-medium"
+    disabled_by_default: true
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 264
+    value_type: U_WORD
+    use_write_multiple: true
+    unit_of_measurement: "V"
+    min_value: 41
+    max_value: 60
+    step: 0.1
+    multiply: 100  # The inverter stores V x 100.
+  - platform: modbus_controller
+    id: slot4_voltage
+    name: "Slot 4 Voltage"
+    icon: "mdi:battery-charging-medium"
+    disabled_by_default: true
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 265
+    value_type: U_WORD
+    use_write_multiple: true
+    unit_of_measurement: "V"
+    min_value: 41
+    max_value: 60
+    step: 0.1
+    multiply: 100  # The inverter stores V x 100.
+  - platform: modbus_controller
+    id: slot5_voltage
+    name: "Slot 5 Voltage"
+    icon: "mdi:battery-charging-medium"
+    disabled_by_default: true
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 266
+    value_type: U_WORD
+    use_write_multiple: true
+    unit_of_measurement: "V"
+    min_value: 41
+    max_value: 60
+    step: 0.1
+    multiply: 100  # The inverter stores V x 100.
+  - platform: modbus_controller
+    id: slot6_voltage
+    name: "Slot 6 Voltage"
+    icon: "mdi:battery-charging-medium"
+    disabled_by_default: true
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 267
+    value_type: U_WORD
+    use_write_multiple: true
+    unit_of_measurement: "V"
+    min_value: 41
+    max_value: 60
+    step: 0.1
+    multiply: 100  # The inverter stores V x 100.
+  - platform: modbus_controller
+    id: max_sell_power
+    name: "Max Sell Power"
+    icon: "mdi:transmission-tower-export"
+    entity_category: config
+    disabled_by_default: true
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 245
+    value_type: U_WORD
+    use_write_multiple: true
+    unit_of_measurement: "W"
+    min_value: 0
+    max_value: ${max_power}
+    step: 100
+  - platform: modbus_controller
+    id: max_solar_power
+    name: "Max Solar Power"
+    icon: "mdi:solar-power"
+    entity_category: config
+    disabled_by_default: true
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 53
+    value_type: U_WORD
+    use_write_multiple: true
+    unit_of_measurement: "W"
+    min_value: 0
+    max_value: ${max_solar_power}
+    step: 100
+  - platform: modbus_controller
+    id: grid_peak_shaving_raw
+    internal: true
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 280
+    value_type: U_WORD
+    use_write_multiple: true
+    min_value: 0
+    max_value: 65535
+    step: 1
+  - platform: modbus_controller
+    id: grid_peak_shaving_power
+    name: "Grid Peak Shaving Power"
+    icon: "mdi:transmission-tower"
+    entity_category: config
+    disabled_by_default: true
+    modbus_controller_id: inverter
+    register_type: holding
+    address: 293
+    value_type: U_WORD
+    use_write_multiple: true
+    unit_of_measurement: "W"
+    min_value: 0
+    max_value: 16000
+    step: 100
+
+datetime:
+  - platform: template
+    id: slot1_start
+    name: "Slot 1 Start"
+    icon: "mdi:clock-outline"
+    type: time
+    optimistic: false
+    update_interval: 10s
+    # The inverter stores the time as one number, HHMM (13:30 is 1330).
+    lambda: |-
+      auto *raw = id(slot1_start_raw);
+      if (!raw->has_state() || isnan(raw->state)) return {};
+      const auto value = static_cast<uint16_t>(raw->state);
+      if (value / 100 > 23 || value % 100 > 59) return {};
+      ESPTime time{};
+      time.hour = value / 100;
+      time.minute = value % 100;
+      return time;
+    set_action:
+      - number.set:
+          id: slot1_start_raw
+          value: !lambda 'return x.hour * 100 + x.minute;'
+  - platform: template
+    id: slot2_start
+    name: "Slot 2 Start"
+    icon: "mdi:clock-outline"
+    type: time
+    optimistic: false
+    update_interval: 10s
+    # The inverter stores the time as one number, HHMM (13:30 is 1330).
+    lambda: |-
+      auto *raw = id(slot2_start_raw);
+      if (!raw->has_state() || isnan(raw->state)) return {};
+      const auto value = static_cast<uint16_t>(raw->state);
+      if (value / 100 > 23 || value % 100 > 59) return {};
+      ESPTime time{};
+      time.hour = value / 100;
+      time.minute = value % 100;
+      return time;
+    set_action:
+      - number.set:
+          id: slot2_start_raw
+          value: !lambda 'return x.hour * 100 + x.minute;'
+  - platform: template
+    id: slot3_start
+    name: "Slot 3 Start"
+    icon: "mdi:clock-outline"
+    type: time
+    optimistic: false
+    update_interval: 10s
+    # The inverter stores the time as one number, HHMM (13:30 is 1330).
+    lambda: |-
+      auto *raw = id(slot3_start_raw);
+      if (!raw->has_state() || isnan(raw->state)) return {};
+      const auto value = static_cast<uint16_t>(raw->state);
+      if (value / 100 > 23 || value % 100 > 59) return {};
+      ESPTime time{};
+      time.hour = value / 100;
+      time.minute = value % 100;
+      return time;
+    set_action:
+      - number.set:
+          id: slot3_start_raw
+          value: !lambda 'return x.hour * 100 + x.minute;'
+  - platform: template
+    id: slot4_start
+    name: "Slot 4 Start"
+    icon: "mdi:clock-outline"
+    type: time
+    optimistic: false
+    update_interval: 10s
+    # The inverter stores the time as one number, HHMM (13:30 is 1330).
+    lambda: |-
+      auto *raw = id(slot4_start_raw);
+      if (!raw->has_state() || isnan(raw->state)) return {};
+      const auto value = static_cast<uint16_t>(raw->state);
+      if (value / 100 > 23 || value % 100 > 59) return {};
+      ESPTime time{};
+      time.hour = value / 100;
+      time.minute = value % 100;
+      return time;
+    set_action:
+      - number.set:
+          id: slot4_start_raw
+          value: !lambda 'return x.hour * 100 + x.minute;'
+  - platform: template
+    id: slot5_start
+    name: "Slot 5 Start"
+    icon: "mdi:clock-outline"
+    type: time
+    optimistic: false
+    update_interval: 10s
+    # The inverter stores the time as one number, HHMM (13:30 is 1330).
+    lambda: |-
+      auto *raw = id(slot5_start_raw);
+      if (!raw->has_state() || isnan(raw->state)) return {};
+      const auto value = static_cast<uint16_t>(raw->state);
+      if (value / 100 > 23 || value % 100 > 59) return {};
+      ESPTime time{};
+      time.hour = value / 100;
+      time.minute = value % 100;
+      return time;
+    set_action:
+      - number.set:
+          id: slot5_start_raw
+          value: !lambda 'return x.hour * 100 + x.minute;'
+  - platform: template
+    id: slot6_start
+    name: "Slot 6 Start"
+    icon: "mdi:clock-outline"
+    type: time
+    optimistic: false
+    update_interval: 10s
+    # The inverter stores the time as one number, HHMM (13:30 is 1330).
+    lambda: |-
+      auto *raw = id(slot6_start_raw);
+      if (!raw->has_state() || isnan(raw->state)) return {};
+      const auto value = static_cast<uint16_t>(raw->state);
+      if (value / 100 > 23 || value % 100 > 59) return {};
+      ESPTime time{};
+      time.hour = value / 100;
+      time.minute = value % 100;
+      return time;
+    set_action:
+      - number.set:
+          id: slot6_start_raw
+          value: !lambda 'return x.hour * 100 + x.minute;'
+
+button:
+  - platform: template
+    id: sync_clock
+    name: "Sync Inverter Clock"
+    icon: "mdi:clock-sync"
+    entity_category: config
+    disabled_by_default: true
+    on_press:
+      # Year-2000 and month, day and hour, minute and second: one register each.
+      - modbus_client.write_multiple_registers:
+          address: 0x01  # The inverter's Modbus address, as above.
+          start_address: 22
+          values: !lambda |-
+            const auto now = id(ha_time).now();
+            if (!now.is_valid()) return {};  // Home Assistant has not sent the time yet.
+            return std::vector<uint16_t>{
+                static_cast<uint16_t>((now.year - 2000) << 8 | now.month),
+                static_cast<uint16_t>(now.day_of_month << 8 | now.hour),
+                static_cast<uint16_t>(now.minute << 8 | now.second)};
